@@ -84,7 +84,7 @@ struct CardDetailView: View {
                 }
             }
         } message: {
-            Text("Both sides and all notes are removed from this device.")
+            Text("Both sides and all notes are removed from all your devices.")
         }
         .task(id: [card.frontImageFile, card.backImageFile ?? "", card.displayName]) {
             shareItems = await makeShareItems()
@@ -170,6 +170,7 @@ struct CardDetailView: View {
     }
 
     private func prepareContact() {
+        card.restoreLocalImages()
         let thumbnail = CardImageStore.shared.thumbnail(named: card.frontImageFile, maxPixelSize: 600)
         let contact = ContactParser.makeContact(
             name: card.displayName,
@@ -184,6 +185,7 @@ struct CardDetailView: View {
 
     /// Copies the images to nicely named temp files and generates a `.vcf`.
     private func makeShareItems() async -> [URL] {
+        card.restoreLocalImages()
         let store = CardImageStore.shared
         let baseName = card.displayName.safeFileName
         let temp = FileManager.default.temporaryDirectory

@@ -6,12 +6,15 @@
 import Foundation
 import SwiftData
 
-/// A scanned business card. Images live on disk (see `CardImageStore`);
-/// the model only stores file names plus the on-device OCR text.
+/// A scanned business card. The JPEG bytes are stored in SwiftData (external
+/// storage) so they sync through iCloud; `CardImageStore` keeps a local file
+/// cache keyed by the file names for fast, downsampled loading.
 @Model
 final class BusinessCard {
     var id: UUID = UUID()
     var createdAt: Date = Date.now
+    /// Bumped by "Upload All to iCloud" so CloudKit re-exports the record.
+    var modifiedAt: Date = Date.now
     var displayName: String = ""
     var contextNote: String = ""
     /// Position / job title, auto-filled from OCR and editable.
@@ -23,14 +26,23 @@ final class BusinessCard {
     var isFavorite: Bool = false
     var frontImageFile: String = ""
     var backImageFile: String?
+    /// Synced image bytes; restored into the local file cache when missing.
+    @Attribute(.externalStorage) var frontImageData: Data?
+    @Attribute(.externalStorage) var backImageData: Data?
     var frontOCRText: String = ""
     var backOCRText: String = ""
     var isPortrait: Bool = false
     /// Normalized concatenation of every searchable field, rebuilt on change.
     var searchIndex: String = ""
 
-    @Relationship(inverse: \CardTag.cards)
-    var tags: [CardTag] = []
+    /// Optional because CloudKit requires every relationship to be optional.
+    @Relationship(originalName: "tags", inverse: \CardTag.cardList)
+    var tagList: [CardTag]? = []
+
+    var tags: [CardTag] {
+        get { tagList ?? [] }
+        set { tagList = newValue }
+    }
 
     init(
         displayName: String,
@@ -53,6 +65,14 @@ final class BusinessCard {
     }
 
     var hasBack: Bool { backImageFile != nil }
+
+    /// Writes synced image bytes to the local file cache when a file is missing,
+    /// e.g. for a card that arrived from another device via iCloud.
+    func restoreLocalImages() {
+        let store = CardImageStore.shared
+        store.restoreIfMissing(frontImageFile, data: frontImageData)
+        store.restoreIfMissing(backImageFile, data: backImageData)
+    }
 
     var allOCRText: String {
         [frontOCRText, backOCRText].filter { !$0.isEmpty }.joined(separator: "\n")

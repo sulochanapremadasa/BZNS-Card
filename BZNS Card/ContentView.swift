@@ -29,5 +29,6 @@ struct ContentView: View {
 #Preview {
     ContentView()
         .environment(PurchaseManager())
+        .environment(CloudSyncMonitor(containerIdentifier: "iCloud.com.sulo.BZNS-Card"))
         .modelContainer(for: [BusinessCard.self, CardTag.self], inMemory: true)
 }

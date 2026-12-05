@@ -9,10 +9,21 @@ import SwiftData
 /// A user-created label (Work, Services, Events…) used by the filter pills.
 @Model
 final class CardTag {
-    @Attribute(.unique) var name: String = ""
+    /// Not `.unique`: CloudKit doesn't support unique constraints. Duplicates created
+    /// on separate devices are merged by `SyncMaintenance`.
+    var name: String = ""
     var colorName: String = "blue"
     var sortOrder: Int = 0
-    var cards: [BusinessCard] = []
+    /// Bumped by "Upload All to iCloud" so CloudKit re-exports the record.
+    var modifiedAt: Date = Date.now
+    /// Optional because CloudKit requires every relationship to be optional.
+    @Relationship(originalName: "cards")
+    var cardList: [BusinessCard]? = []
+
+    var cards: [BusinessCard] {
+        get { cardList ?? [] }
+        set { cardList = newValue }
+    }
 
     init(name: String, colorName: String, sortOrder: Int) {
         self.name = name

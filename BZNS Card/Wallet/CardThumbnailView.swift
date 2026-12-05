@@ -13,7 +13,7 @@ struct CardThumbnailView: View {
     let card: BusinessCard
 
     var body: some View {
-        StoredCardImage(fileName: card.frontImageFile)
+        StoredCardImage(card: card)
             .aspectRatio(businessCardAspectRatio, contentMode: .fit)
             .overlay(alignment: .topTrailing) {
                 if card.hasBack {
@@ -44,18 +44,20 @@ struct CardThumbnailView: View {
     }
 }
 
-/// Loads a downsampled image from `CardImageStore` and letterboxes it so
-/// portrait cards are never cropped.
+/// Loads a downsampled image of the card's front from `CardImageStore` and
+/// letterboxes it so portrait cards are never cropped.
 struct StoredCardImage: View {
-    let fileName: String?
+    let card: BusinessCard
     var maxPixelSize: Int = 900
 
     @State private var image: UIImage?
 
     var body: some View {
         LetterboxedImage(image: image)
-            .task(id: fileName) {
-                guard let fileName else { image = nil; return }
+            .task(id: card.frontImageFile) {
+                let fileName = card.frontImageFile
+                guard !fileName.isEmpty else { image = nil; return }
+                card.restoreLocalImages()
                 image = await CardImageStore.shared.loadThumbnail(named: fileName, maxPixelSize: maxPixelSize)
             }
     }

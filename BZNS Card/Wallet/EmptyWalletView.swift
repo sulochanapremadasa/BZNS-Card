@@ -9,6 +9,7 @@ import SwiftUI
 struct EmptyWalletView: View {
     let onScan: () -> Void
 
+    @Environment(CloudSyncMonitor.self) private var cloudSync
     @State private var tilt = false
 
     var body: some View {
@@ -43,11 +44,13 @@ struct EmptyWalletView: View {
             VStack(spacing: 8) {
                 Text("Your card wallet is empty")
                     .font(.title2.bold())
-                Text("Scan both sides of a business card. Everything is read and stored privately on this device.")
+                Text("Scan both sides of a business card. Everything is read on this device and kept in sync privately with your iCloud.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
+
+            syncStatus
 
             Button(action: onScan) {
                 Label("Scan Your First Card", systemImage: "camera.viewfinder")
@@ -59,5 +62,23 @@ struct EmptyWalletView: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Explains why previously synced cards may not have appeared yet.
+    @ViewBuilder
+    private var syncStatus: some View {
+        if case .unavailable(let message) = cloudSync.accountState {
+            Label(message, systemImage: "icloud.slash")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        } else if cloudSync.isImporting {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Checking iCloud for your cards…")
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
     }
 }

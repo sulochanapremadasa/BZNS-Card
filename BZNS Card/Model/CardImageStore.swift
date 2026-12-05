@@ -26,12 +26,41 @@ nonisolated final class CardImageStore: @unchecked Sendable {
         directory.appending(path: fileName)
     }
 
-    /// Writes the image and returns its new file name.
-    func save(_ image: UIImage) throws -> String {
+    /// Encodes and writes the image; returns its new file name plus the JPEG
+    /// bytes so they can also be stored (and synced) in SwiftData.
+    func save(_ image: UIImage) throws -> (fileName: String, data: Data) {
         let fileName = UUID().uuidString + ".jpg"
         guard let data = image.jpegData(compressionQuality: 0.9) else { throw StoreError.encodingFailed }
+        try write(data, to: fileName)
+        return (fileName, data)
+    }
+
+    private func write(_ data: Data, to fileName: String) throws {
         try data.write(to: url(for: fileName), options: [.atomic, .completeFileProtection])
-        return fileName
+    }
+
+    func fileExists(_ fileName: String) -> Bool {
+        FileManager.default.fileExists(atPath: url(for: fileName).path)
+    }
+
+    /// Re-creates a cached file from synced bytes. `data` is only evaluated when
+    /// the file is missing, so external-storage blobs aren't loaded needlessly.
+    func restoreIfMissing(_ fileName: String?, data: @autoclosure () -> Data?) {
+        guard let fileName, !fileName.isEmpty, !fileExists(fileName), let data = data() else { return }
+        try? write(data, to: fileName)
+    }
+
+    /// The cached file's bytes, used to migrate pre-sync cards into SwiftData.
+    func data(named fileName: String) -> Data? {
+        try? Data(contentsOf: url(for: fileName))
+    }
+
+    /// Deletes cached files no card references any more (e.g. cards deleted on another device).
+    func pruneFiles(keeping fileNames: Set<String>) {
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        for file in files where !fileNames.contains(file) {
+            delete(file)
+        }
     }
 
     func delete(_ fileName: String?) {

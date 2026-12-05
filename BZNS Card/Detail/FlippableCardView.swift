@@ -23,9 +23,9 @@ struct FlippableCardView: View {
 
     var body: some View {
         FlipEffect(angle: rotation + dragRotation) {
-            CardFace(fileName: card.frontImageFile, onTap: tapFlip, onPanChanged: panChanged, onPanEnded: panEnded)
+            CardFace(card: card, fileName: card.frontImageFile, onTap: tapFlip, onPanChanged: panChanged, onPanEnded: panEnded)
         } back: {
-            CardFace(fileName: card.backImageFile, onTap: tapFlip, onPanChanged: panChanged, onPanEnded: panEnded)
+            CardFace(card: card, fileName: card.backImageFile, onTap: tapFlip, onPanChanged: panChanged, onPanEnded: panEnded)
         }
         .aspectRatio(aspectRatio, contentMode: .fit)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max($0, 1) }
@@ -118,6 +118,7 @@ private struct FlipEffect<Front: View, Back: View>: View, Animatable {
 
 /// One side of the hero card at full resolution with zoom and Live Text.
 private struct CardFace: View {
+    let card: BusinessCard
     let fileName: String?
     let onTap: () -> Void
     let onPanChanged: (CGFloat) -> Void
@@ -137,6 +138,7 @@ private struct CardFace: View {
         .cardChrome(cornerRadius: 16)
         .task(id: fileName) {
             guard let fileName else { image = nil; return }
+            card.restoreLocalImages()
             // Show a quick thumbnail first, then swap in the full-resolution image.
             image = await CardImageStore.shared.loadThumbnail(named: fileName)
             if let full = await CardImageStore.shared.loadFullImage(named: fileName) { image = full }

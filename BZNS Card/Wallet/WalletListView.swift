@@ -141,7 +141,7 @@ private struct CardListTile: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 14) {
-            StoredCardImage(fileName: card.frontImageFile, maxPixelSize: 300)
+            StoredCardImage(card: card, maxPixelSize: 300)
                 .frame(width: 88, height: 88 / businessCardAspectRatio)
                 .clipShape(.rect(cornerRadius: 8))
                 .overlay {

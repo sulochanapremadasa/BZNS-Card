@@ -32,18 +32,20 @@ enum CardActions {
         in context: ModelContext
     ) throws -> BusinessCard {
         let store = CardImageStore.shared
-        let frontFile = try store.save(front)
-        let backFile = try back.map { try store.save($0) }
+        let frontSaved = try store.save(front)
+        let backSaved = try back.map { try store.save($0) }
         let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         let card = BusinessCard(
             displayName: name.isEmpty ? "Untitled Card" : name,
             contextNote: contextNote.trimmingCharacters(in: .whitespacesAndNewlines),
-            frontImageFile: frontFile,
-            backImageFile: backFile,
+            frontImageFile: frontSaved.fileName,
+            backImageFile: backSaved?.fileName,
             frontOCRText: frontText,
             backOCRText: backText,
             isPortrait: front.isPortraitShaped
         )
+        card.frontImageData = frontSaved.data
+        card.backImageData = backSaved?.data
         context.insert(card)
         card.tags = tags
         card.rebuildSearchIndex()
@@ -53,16 +55,18 @@ enum CardActions {
     /// Replaces (or adds, or with `nil` removes) one side's image and re-indexes it.
     static func setImage(_ image: UIImage?, for side: CardSide, of card: BusinessCard) async {
         let store = CardImageStore.shared
-        let newFile = image.flatMap { try? store.save($0) }
+        let saved = image.flatMap { try? store.save($0) }
         switch side {
         case .front:
-            guard let newFile, let image else { return }
+            guard let saved, let image else { return }
             store.delete(card.frontImageFile)
-            card.frontImageFile = newFile
+            card.frontImageFile = saved.fileName
+            card.frontImageData = saved.data
             card.isPortrait = image.isPortraitShaped
         case .back:
             store.delete(card.backImageFile)
-            card.backImageFile = newFile
+            card.backImageFile = saved?.fileName
+            card.backImageData = saved?.data
         }
         let text = if let image { OCRService.fullText(of: await OCRService.recognize(image)) } else { "" }
         if side == .front { card.frontOCRText = text } else { card.backOCRText = text }
@@ -70,6 +74,7 @@ enum CardActions {
     }
 
     static func rotate(_ side: CardSide, of card: BusinessCard) async {
+        card.restoreLocalImages()
         let fileName = side == .front ? card.frontImageFile : card.backImageFile
         guard let fileName, let image = await CardImageStore.shared.loadFullImage(named: fileName) else { return }
         await setImage(image.rotatedClockwise(), for: side, of: card)
